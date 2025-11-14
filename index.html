@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Votación Escolar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+    background-image: url('https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSuCkGFOFjtYL3ESGKB3o_PrN3F8LR95GRTKQ&s');
+    background-size: cover;
+    background-position: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .container {
+    max-width: 400px;
+    margin: 40px auto;
+    background: rgba(255,255,255,0.9);
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0px 0px 10px rgba(0,0,0,0.3);
+    text-align: center;
+  }
+
+  img.logo {
+    width: 120px;
+    margin-bottom: 15px;
+  }
+
+  input, select, button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border-radius: 8px;
+    border: 1px solid #aaa;
+    font-size: 1em;
+  }
+
+  button {
+    background: #0066ff;
+    color: white;
+    font-weight: bold;
+    border: none;
+  }
+
+  button:disabled {
+    background: #888;
+  }
+
+  #msg {
+    margin-top: 12px;
+    font-weight: bold;
+  }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <img class="logo" src="https://www.micole.net/imagenes/colegio/logo/200036951/cima-preschool_512.png?v=MjAyNS0xMC0xMyAwNTowMjo0Mg==" />
+
+  <h2>Votación Cultural Week 2025</h2>
+  <p>Ingresa tu código y selecciona <b>2 países distintos</b>.</p>
+
+  <input id="codeInput" placeholder="Código (ej: CIMA-7XLDQ8)" />
+
+  <select id="choice1">
+    <option value="">Selecciona país 1</option>
+    <option>Egipto</option>
+    <option>Italia</option>
+    <option>Brazil</option>
+    <option>Argentina</option>
+    <option>Reino Unido</option>
+    <option>España</option>
+    <option>Japón</option>
+  </select>
+
+  <select id="choice2">
+    <option value="">Selecciona país 2</option>
+    <option>Egipto</option>
+    <option>Italia</option>
+    <option>Brazil</option>
+    <option>Argentina</option>
+    <option>Reino Unido</option>
+    <option>España</option>
+    <option>Japón</option>
+  </select>
+
+  <button id="voteBtn">Votar</button>
+  <p id="msg"></p>
+</div>
+
+
+<!-- Firebase Compat -->
+<script src="https://www.gstatic.com/firebasejs/9.6.11/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.11/firebase-firestore-compat.js"></script>
+
+<script>
+// 🔥 CONFIG DE TU PROYECTO
+const firebaseConfig = {
+  apiKey: "AIzaSyD4C01qsLQDrm3V8XwYaKXxetxyDZ_uB-w",
+  authDomain: "votaciones-cima-culturalweek25.firebaseapp.com",
+  projectId: "votaciones-cima-culturalweek25",
+  storageBucket: "votaciones-cima-culturalweek25.firebasestorage.app",
+  messagingSenderId: "536213861405",
+  appId: "1:536213861405:web:b3ba1e1206a43e4025c2f4",
+  measurementId: "G-FWMW116PGV"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// Evitar países repetidos
+const c1 = document.getElementById("choice1");
+const c2 = document.getElementById("choice2");
+
+c1.addEventListener("change", () => {
+  if (c1.value === c2.value) c2.value = "";
+});
+c2.addEventListener("change", () => {
+  if (c2.value === c1.value) c1.value = "";
+});
+
+document.getElementById("voteBtn").addEventListener("click", async () => {
+  const code = document.getElementById("codeInput").value.trim().toUpperCase();
+  const choice1 = c1.value;
+  const choice2 = c2.value;
+  const msg = document.getElementById("msg");
+  const btn = document.getElementById("voteBtn");
+
+  msg.textContent = "";
+  btn.disabled = true;
+  btn.innerText = "Enviando...";
+
+  if (!code || !choice1 || !choice2) {
+    msg.textContent = "⚠️ Completa todos los campos.";
+    btn.disabled = false;
+    btn.innerText = "Votar";
+    return;
+  }
+
+  if (choice1 === choice2) {
+    msg.textContent = "⚠️ Deben ser dos países diferentes.";
+    btn.disabled = false;
+    btn.innerText = "Votar";
+    return;
+  }
+
+  try {
+    // verificar código
+    const ref = db.collection("codes").doc(code);
+    const snap = await ref.get();
+
+    if (!snap.exists) {
+      msg.textContent = "❌ Código inválido.";
+      btn.disabled = false;
+      btn.innerText = "Votar";
+      return;
+    }
+
+    if (snap.data().used) {
+      msg.textContent = "⚠️ Este código ya fue usado.";
+      btn.disabled = false;
+      btn.innerText = "Votar";
+      return;
+    }
+
+    // guardar voto
+    await db.collection("votes").add({
+      code,
+      choice1,
+      choice2,
+      ts: new Date()
+    });
+
+    // marcar código como usado
+    await ref.update({ used: true });
+
+    msg.textContent = "✅ ¡Voto registrado con éxito!";
+    btn.innerText = "Registrado";
+  }
+  catch (e) {
+    console.error(e);
+    msg.textContent = "❗ Error al procesar el voto.";
+    btn.disabled = false;
+    btn.innerText = "Votar";
+  }
+});
+</script>
+
+</body>
+</html>
